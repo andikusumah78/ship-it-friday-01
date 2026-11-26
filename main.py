@@ -25,10 +25,20 @@ def resolve_out_dir():
 
 
 def write_entry(line, out_dir):
-    """Write the validated line to entry.txt inside out_dir (UTF-8, no newline)."""
+    """Write the validated line to entry.txt inside out_dir (UTF-8, no newline).
+
+    The write is atomic: the bytes go to a temp file in the same directory,
+    are read back and checked byte-for-byte, and only then replace entry.txt,
+    so a crash mid-write can never leave a truncated entry behind.
+    """
     os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, "entry.txt"), "w", encoding="utf-8") as f:
+    target = os.path.join(out_dir, "entry.txt")
+    tmp = target + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
         f.write(line)
+    with open(tmp, "rb") as f:
+        assert f.read() == line.encode("utf-8"), "round-trip check failed"
+    os.replace(tmp, target)
 
 
 def main():
